@@ -3,7 +3,7 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from database import get_db_connection
 from decimal import Decimal
-from datetime import datetime, date
+from datetime import date, datetime
 
 app = Flask(__name__)
 CORS(app)
@@ -12,35 +12,34 @@ CORS(app)
 def close_db(connection, cursor):
     if cursor:
         cursor.close()
-
-    if connection and connection.is_connected():
+    if connection:
         connection.close()
 
 
-def convert_values(rows):
-    for row in rows:
-        for key, value in row.items():
-            if isinstance(value, Decimal):
-                row[key] = float(value)
-            elif isinstance(value, (datetime, date)):
-                row[key] = value.isoformat()
+def convert_values(data):
+    if isinstance(data, list):
+        return [convert_values(item) for item in data]
 
-    return rows
+    if isinstance(data, dict):
+        return {key: convert_values(value) for key, value in data.items()}
+
+    if isinstance(data, (datetime, date)):
+        return data.isoformat()
+
+    if isinstance(data, Decimal):
+        return float(data)
+
+    return data
 
 
-@app.route("/")
+@app.route("/", methods=["GET"])
 def home():
-    return jsonify({
-        "message": "Smart Road Safety System API",
-        "status": "running"
-    })
+    return jsonify({"message": "Smart Road Safety System API is running"})
 
 
-@app.route("/api/health")
+@app.route("/api/health", methods=["GET"])
 def health():
-    return jsonify({
-        "status": "healthy"
-    })
+    return jsonify({"status": "healthy"})
 
 
 @app.route("/api/dashboard/stats", methods=["GET"])
@@ -50,42 +49,33 @@ def dashboard_stats():
 
     try:
         connection = get_db_connection()
-        cursor = connection.cursor()
+        cursor = connection.cursor(dictionary=True)
 
-        cursor.execute("SELECT COUNT(*) FROM cameras")
-        total_cameras = cursor.fetchone()[0]
-
-        cursor.execute("SELECT COUNT(*) FROM road_obstructions")
-        total_obstructions = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) AS total_cameras FROM cameras")
+        cameras = cursor.fetchone()
 
         cursor.execute("""
-            SELECT COUNT(*) FROM road_obstructions
+            SELECT COUNT(*) AS active_obstructions
+            FROM road_obstructions
             WHERE status = 'active'
         """)
-        active_obstructions = cursor.fetchone()[0]
+        obstructions = cursor.fetchone()
+
+        cursor.execute("SELECT COUNT(*) AS total_detections FROM detection_logs")
+        detections = cursor.fetchone()
 
         cursor.execute("""
-            SELECT COUNT(*) FROM road_obstructions
-            WHERE severity = 'Critical' AND status = 'active'
-        """)
-        critical_obstructions = cursor.fetchone()[0]
-
-        cursor.execute("""
-            SELECT COUNT(*) FROM alerts
+            SELECT COUNT(*) AS unread_alerts
+            FROM alerts
             WHERE status = 'unread'
         """)
-        unread_alerts = cursor.fetchone()[0]
-
-        cursor.execute("SELECT COUNT(*) FROM detection_logs")
-        total_detections = cursor.fetchone()[0]
+        alerts = cursor.fetchone()
 
         return jsonify({
-            "total_cameras": total_cameras,
-            "total_obstructions": total_obstructions,
-            "active_obstructions": active_obstructions,
-            "critical_obstructions": critical_obstructions,
-            "unread_alerts": unread_alerts,
-            "total_detections": total_detections
+            "total_cameras": cameras["total_cameras"],
+            "active_obstructions": obstructions["active_obstructions"],
+            "total_detections": detections["total_detections"],
+            "unread_alerts": alerts["unread_alerts"]
         })
 
     except Exception as error:
@@ -104,19 +94,10 @@ def get_cameras():
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
 
-        cursor.execute("""
-            SELECT id, camera_name, camera_code, location,
-                   latitude, longitude, status, created_at
-            FROM cameras
-            ORDER BY id DESC
-        """)
+        cursor.execute("SELECT * FROM cameras ORDER BY id DESC")
+        cameras = cursor.fetchall()
 
-        cameras = convert_values(cursor.fetchall())
-
-        return jsonify({
-            "total": len(cameras),
-            "cameras": cameras
-        })
+        return jsonify(convert_values(cameras))
 
     except Exception as error:
         return jsonify({"error": str(error)}), 500
@@ -130,29 +111,28 @@ def add_camera():
     connection = None
     cursor = None
 
-    data = request.get_json(silent=True) or {}
-
-    required = ["camera_name", "camera_code", "location"]
-
-    if any(not data.get(field) for field in required):
-        return jsonify({
-            "error": "Camera name, code and location are required"
-        }), 400
-
     try:
+        data = request.get_json() or {}
+
+        camera_name = data.get("camera_name")
+        location = data.get("location")
+
+        if not camera_name or not location:
+            return jsonify({"error": "Camera name and location are required"}), 400
+
         connection = get_db_connection()
         cursor = connection.cursor()
 
         cursor.execute("""
             INSERT INTO cameras
-            (camera_name, camera_code, location, latitude, longitude, status)
+            (camera_name, location, latitude, longitude, camera_type, status)
             VALUES (%s, %s, %s, %s, %s, %s)
         """, (
-            data["camera_name"],
-            data["camera_code"],
-            data["location"],
-            data.get("latitude") or None,
-            data.get("longitude") or None,
+            camera_name,
+            location,
+            data.get("latitude"),
+            data.get("longitude"),
+            data.get("camera_type", "CCTV"),
             data.get("status", "offline")
         ))
 
@@ -160,7 +140,7 @@ def add_camera():
 
         return jsonify({
             "message": "Camera added successfully",
-            "camera_id": cursor.lastrowid
+            "id": cursor.lastrowid
         }), 201
 
     except Exception as error:
@@ -178,51 +158,39 @@ def update_camera(camera_id):
     connection = None
     cursor = None
 
-    data = request.get_json(silent=True) or {}
-
-    required = ["camera_name", "camera_code", "location", "status"]
-
-    if any(field not in data for field in required):
-        return jsonify({
-            "error": "Camera name, code, location and status are required"
-        }), 400
-
     try:
+        data = request.get_json() or {}
+
         connection = get_db_connection()
         cursor = connection.cursor()
-
-        cursor.execute(
-            "SELECT id FROM cameras WHERE id = %s",
-            (camera_id,)
-        )
-
-        if not cursor.fetchone():
-            return jsonify({"error": "Camera not found"}), 404
 
         cursor.execute("""
             UPDATE cameras
             SET camera_name = %s,
-                camera_code = %s,
                 location = %s,
                 latitude = %s,
                 longitude = %s,
+                camera_type = %s,
                 status = %s
             WHERE id = %s
         """, (
-            data["camera_name"],
-            data["camera_code"],
-            data["location"],
-            data.get("latitude") or None,
-            data.get("longitude") or None,
-            data["status"],
+            data.get("camera_name"),
+            data.get("location"),
+            data.get("latitude"),
+            data.get("longitude"),
+            data.get("camera_type", "CCTV"),
+            data.get("status", "offline"),
             camera_id
         ))
 
+        if cursor.rowcount == 0:
+            cursor.execute("SELECT id FROM cameras WHERE id = %s", (camera_id,))
+            if not cursor.fetchone():
+                return jsonify({"error": "Camera not found"}), 404
+
         connection.commit()
 
-        return jsonify({
-            "message": "Camera updated successfully"
-        })
+        return jsonify({"message": "Camera updated successfully"})
 
     except Exception as error:
         if connection:
@@ -253,9 +221,7 @@ def delete_camera(camera_id):
 
         connection.commit()
 
-        return jsonify({
-            "message": "Camera deleted successfully"
-        })
+        return jsonify({"message": "Camera deleted successfully"})
 
     except Exception as error:
         if connection:
@@ -284,12 +250,8 @@ def get_obstructions():
             ORDER BY id DESC
         """)
 
-        obstructions = convert_values(cursor.fetchall())
-
-        return jsonify({
-            "total": len(obstructions),
-            "obstructions": obstructions
-        })
+        records = cursor.fetchall()
+        return jsonify(convert_values(records))
 
     except Exception as error:
         return jsonify({"error": str(error)}), 500
@@ -303,29 +265,32 @@ def add_obstruction():
     connection = None
     cursor = None
 
-    data = request.get_json(silent=True) or {}
-
-    if not data.get("obstruction_type") or not data.get("location"):
-        return jsonify({
-            "error": "Obstruction type and location are required"
-        }), 400
-
     try:
+        data = request.get_json() or {}
+
+        obstruction_type = data.get("obstruction_type")
+        location = data.get("location")
+
+        if not obstruction_type or not location:
+            return jsonify({
+                "error": "Obstruction type and location are required"
+            }), 400
+
         connection = get_db_connection()
         cursor = connection.cursor()
 
         cursor.execute("""
             INSERT INTO road_obstructions
-            (obstruction_type, description, location,
-             latitude, longitude, severity, status)
+            (obstruction_type, description, location, latitude,
+             longitude, severity, status)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
         """, (
-            data["obstruction_type"],
+            obstruction_type,
             data.get("description"),
-            data["location"],
-            data.get("latitude") or None,
-            data.get("longitude") or None,
-            data.get("severity"),
+            location,
+            data.get("latitude"),
+            data.get("longitude"),
+            data.get("severity", "medium"),
             data.get("status", "active")
         ))
 
@@ -333,7 +298,7 @@ def add_obstruction():
 
         return jsonify({
             "message": "Obstruction added successfully",
-            "obstruction_id": cursor.lastrowid
+            "id": cursor.lastrowid
         }), 201
 
     except Exception as error:
@@ -351,30 +316,24 @@ def update_obstruction(obstruction_id):
     connection = None
     cursor = None
 
-    data = request.get_json(silent=True) or {}
-
-    required = ["obstruction_type", "location", "severity", "status"]
-
-    if any(field not in data for field in required):
-        return jsonify({
-            "error": "Obstruction type, location, severity and status are required"
-        }), 400
-
-    if data["status"] not in ["active", "resolved"]:
-        return jsonify({
-            "error": "Status must be active or resolved"
-        }), 400
-
     try:
+        data = request.get_json() or {}
+
+        obstruction_type = data.get("obstruction_type")
+        location = data.get("location")
+        severity = data.get("severity")
+        status = data.get("status")
+
+        if not all([obstruction_type, location, severity, status]):
+            return jsonify({
+                "error": "Obstruction type, location, severity and status are required"
+            }), 400
+
+        if status not in ["active", "resolved"]:
+            return jsonify({"error": "Invalid obstruction status"}), 400
+
         connection = get_db_connection()
         cursor = connection.cursor()
-
-        cursor.execute("""
-            SELECT id FROM road_obstructions WHERE id = %s
-        """, (obstruction_id,))
-
-        if not cursor.fetchone():
-            return jsonify({"error": "Obstruction not found"}), 404
 
         cursor.execute("""
             UPDATE road_obstructions
@@ -385,28 +344,31 @@ def update_obstruction(obstruction_id):
                 longitude = %s,
                 severity = %s,
                 status = %s,
-                resolved_at = CASE
-                    WHEN %s = 'resolved' THEN CURRENT_TIMESTAMP
-                    ELSE NULL
-                END
+                resolved_at = %s
             WHERE id = %s
         """, (
-            data["obstruction_type"],
+            obstruction_type,
             data.get("description"),
-            data["location"],
-            data.get("latitude") or None,
-            data.get("longitude") or None,
-            data["severity"],
-            data["status"],
-            data["status"],
+            location,
+            data.get("latitude"),
+            data.get("longitude"),
+            severity,
+            status,
+            datetime.now() if status == "resolved" else None,
             obstruction_id
         ))
 
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "SELECT id FROM road_obstructions WHERE id = %s",
+                (obstruction_id,)
+            )
+            if not cursor.fetchone():
+                return jsonify({"error": "Obstruction not found"}), 404
+
         connection.commit()
 
-        return jsonify({
-            "message": "Obstruction updated successfully"
-        })
+        return jsonify({"message": "Obstruction updated successfully"})
 
     except Exception as error:
         if connection:
@@ -437,9 +399,7 @@ def delete_obstruction(obstruction_id):
 
         connection.commit()
 
-        return jsonify({
-            "message": "Obstruction deleted successfully"
-        })
+        return jsonify({"message": "Obstruction deleted successfully"})
 
     except Exception as error:
         if connection:

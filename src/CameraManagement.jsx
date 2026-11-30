@@ -8,9 +8,9 @@ import {
   Camera,
   X,
   RefreshCw,
+  MapPin,
   Wifi,
-  WifiOff,
-  MapPin
+  WifiOff
 } from "lucide-react";
 import "./CameraManagement.css";
 
@@ -21,8 +21,7 @@ const emptyForm = {
   camera_code: "",
   location: "",
   latitude: "",
-  longitude: "",
-  status: "offline"
+  longitude: ""
 };
 
 export default function CameraManagement() {
@@ -31,10 +30,11 @@ export default function CameraManagement() {
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const fetchCameras = async () => {
     setLoading(true);
@@ -48,9 +48,16 @@ export default function CameraManagement() {
         throw new Error(data.error || "Unable to load cameras");
       }
 
-      setCameras(data.cameras || []);
+      const cameraList = Array.isArray(data)
+        ? data
+        : Array.isArray(data.cameras)
+          ? data.cameras
+          : [];
+
+      setCameras(cameraList);
     } catch (err) {
       setError(err.message || "Backend connection failed");
+      setCameras([]);
     } finally {
       setLoading(false);
     }
@@ -60,39 +67,91 @@ export default function CameraManagement() {
     fetchCameras();
   }, []);
 
+  const onlineCameras = cameras.filter(
+    camera => String(camera.status || "").toLowerCase() === "online"
+  ).length;
+
+  const offlineCameras = cameras.length - onlineCameras;
+
+  const camerasWithLocation = cameras.filter(
+    camera => String(camera.location || "").trim() !== ""
+  ).length;
+
   const openAddForm = () => {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm });
+    setError("");
+    setSuccess("");
     setShowForm(true);
   };
 
-  const openEditForm = (camera) => {
+  const openEditForm = camera => {
     setEditingId(camera.id);
+
     setForm({
       camera_name: camera.camera_name || "",
       camera_code: camera.camera_code || "",
       location: camera.location || "",
       latitude: camera.latitude ?? "",
-      longitude: camera.longitude ?? "",
-      status: camera.status || "offline"
+      longitude: camera.longitude ?? ""
     });
+
+    setError("");
+    setSuccess("");
     setShowForm(true);
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
+  const handleChange = event => {
+    const { name, value } = event.target;
+
+    setForm(previous => ({
+      ...previous,
+      [name]: value
+    }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async event => {
+    event.preventDefault();
+
     setSaving(true);
     setError("");
+    setSuccess("");
+
+    const latitude =
+      form.latitude === "" ? null : Number(form.latitude);
+
+    const longitude =
+      form.longitude === "" ? null : Number(form.longitude);
+
+    if (
+      latitude !== null &&
+      (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)
+    ) {
+      setError("Latitude must be between -90 and 90.");
+      setSaving(false);
+      return;
+    }
+
+    if (
+      longitude !== null &&
+      (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)
+    ) {
+      setError("Longitude must be between -180 and 180.");
+      setSaving(false);
+      return;
+    }
+
+    const existingCamera = cameras.find(
+      camera => camera.id === editingId
+    );
 
     const payload = {
-      ...form,
-      latitude: form.latitude === "" ? null : Number(form.latitude),
-      longitude: form.longitude === "" ? null : Number(form.longitude)
+      camera_name: form.camera_name.trim(),
+      camera_code: form.camera_code.trim(),
+      location: form.location.trim(),
+      latitude,
+      longitude,
+      status: existingCamera?.status || "offline"
     };
 
     try {
@@ -102,7 +161,9 @@ export default function CameraManagement() {
           : `${API_URL}/cameras`,
         {
           method: editingId ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json"
+          },
           body: JSON.stringify(payload)
         }
       );
@@ -114,8 +175,15 @@ export default function CameraManagement() {
       }
 
       setShowForm(false);
-      setForm(emptyForm);
+      setForm({ ...emptyForm });
       setEditingId(null);
+
+      setSuccess(
+        editingId
+          ? "Camera updated successfully."
+          : "Camera added successfully."
+      );
+
       await fetchCameras();
     } catch (err) {
       setError(err.message || "Unable to save camera");
@@ -124,17 +192,22 @@ export default function CameraManagement() {
     }
   };
 
-  const handleDelete = async (cameraId) => {
-    if (!window.confirm("Are you sure you want to delete this camera?")) {
-      return;
-    }
+  const handleDelete = async camera => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${camera.camera_name}?`
+    );
 
+    if (!confirmed) return;
+
+    setDeletingId(camera.id);
     setError("");
+    setSuccess("");
 
     try {
-      const response = await fetch(`${API_URL}/cameras/${cameraId}`, {
-        method: "DELETE"
-      });
+      const response = await fetch(
+        `${API_URL}/cameras/${camera.id}`,
+        { method: "DELETE" }
+      );
 
       const data = await response.json();
 
@@ -142,43 +215,41 @@ export default function CameraManagement() {
         throw new Error(data.error || "Camera could not be deleted");
       }
 
+      setSuccess("Camera deleted successfully.");
       await fetchCameras();
     } catch (err) {
       setError(err.message || "Unable to delete camera");
+    } finally {
+      setDeletingId(null);
     }
   };
 
-  const filteredCameras = cameras.filter((camera) => {
-    const searchMatch = [
+  const filteredCameras = cameras.filter(camera => {
+    const searchText = search.toLowerCase().trim();
+
+    return [
       camera.camera_name,
       camera.camera_code,
       camera.location
-    ].some((value) =>
-      String(value || "").toLowerCase().includes(search.toLowerCase())
+    ].some(value =>
+      String(value || "").toLowerCase().includes(searchText)
     );
-
-    const statusMatch =
-      filter === "all" || camera.status?.toLowerCase() === filter;
-
-    return searchMatch && statusMatch;
   });
-
-  const onlineCount = cameras.filter(
-    (camera) => camera.status?.toLowerCase() === "online"
-  ).length;
-
-  const offlineCount = cameras.length - onlineCount;
 
   return (
     <section className="camera-management">
       <div className="cm-heading">
         <div>
           <h2>Camera Management</h2>
-          <p>Manage and monitor registered CCTV cameras</p>
+          <p>Manage registered CCTV cameras and their locations</p>
         </div>
 
         <div className="cm-heading-actions">
-          <button className="cm-refresh" onClick={fetchCameras}>
+          <button
+            className="cm-refresh"
+            onClick={fetchCameras}
+            disabled={loading}
+          >
             <RefreshCw size={16} />
             Refresh
           </button>
@@ -203,7 +274,7 @@ export default function CameraManagement() {
           <Wifi size={21} />
           <div>
             <span>Online Cameras</span>
-            <strong>{onlineCount}</strong>
+            <strong>{onlineCameras}</strong>
           </div>
         </div>
 
@@ -211,7 +282,15 @@ export default function CameraManagement() {
           <WifiOff size={21} />
           <div>
             <span>Offline Cameras</span>
-            <strong>{offlineCount}</strong>
+            <strong>{offlineCameras}</strong>
+          </div>
+        </div>
+
+        <div className="cm-stat">
+          <MapPin size={21} />
+          <div>
+            <span>Locations Registered</span>
+            <strong>{camerasWithLocation}</strong>
           </div>
         </div>
       </div>
@@ -221,19 +300,15 @@ export default function CameraManagement() {
           <Search size={17} />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={event => setSearch(event.target.value)}
             placeholder="Search camera, code or location..."
           />
         </div>
-
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">All Cameras</option>
-          <option value="online">Online</option>
-          <option value="offline">Offline</option>
-        </select>
       </div>
 
       {error && <div className="cm-error">{error}</div>}
+
+      {success && <div className="cm-success">{success}</div>}
 
       {loading ? (
         <div className="cm-empty">Loading cameras...</div>
@@ -241,7 +316,13 @@ export default function CameraManagement() {
         <div className="cm-empty">
           <Camera size={34} />
           <h3>No cameras found</h3>
-          <p>No camera records match your search.</p>
+          <p>
+            {error
+              ? "Unable to retrieve camera records."
+              : search
+                ? "No camera records match your search."
+                : "No cameras have been registered yet."}
+          </p>
         </div>
       ) : (
         <div className="cm-table-wrap">
@@ -251,65 +332,65 @@ export default function CameraManagement() {
                 <th>Camera</th>
                 <th>Camera Code</th>
                 <th>Location</th>
-                <th>Status</th>
+                <th>Connection</th>
                 <th>Actions</th>
               </tr>
             </thead>
 
             <tbody>
-              {filteredCameras.map((camera) => (
-                <tr key={camera.id}>
-                  <td>
-                    <div className="cm-camera-name">
-                      <span className="cm-camera-icon">
-                        <Camera size={18} />
+              {filteredCameras.map(camera => {
+                const isOnline =
+                  String(camera.status || "").toLowerCase() === "online";
+
+                return (
+                  <tr key={camera.id}>
+                    <td>
+                      <div className="cm-camera-name">
+                        <span className="cm-camera-icon">
+                          <Camera size={18} />
+                        </span>
+                        <strong>{camera.camera_name}</strong>
+                      </div>
+                    </td>
+
+                    <td>{camera.camera_code || "—"}</td>
+
+                    <td>
+                      <span className="cm-location">
+                        <MapPin size={14} />
+                        {camera.location || "Not specified"}
                       </span>
-                      <strong>{camera.camera_name}</strong>
-                    </div>
-                  </td>
+                    </td>
 
-                  <td>{camera.camera_code}</td>
+                    <td>
+                      <span className={`cm-status ${isOnline ? "online" : "offline"}`}>
+                        {isOnline ? "Online" : "Offline"}
+                      </span>
+                    </td>
 
-                  <td>
-                    <span className="cm-location">
-                      <MapPin size={14} />
-                      {camera.location}
-                    </span>
-                  </td>
+                    <td>
+                      <div className="cm-actions">
+                        <button
+                          className="cm-edit"
+                          title="Edit camera"
+                          onClick={() => openEditForm(camera)}
+                        >
+                          <Pencil size={16} />
+                        </button>
 
-                  <td>
-                    <span
-                      className={`cm-status ${
-                        camera.status?.toLowerCase() === "online"
-                          ? "online"
-                          : "offline"
-                      }`}
-                    >
-                      {camera.status || "Unknown"}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="cm-actions">
-                      <button
-                        className="cm-edit"
-                        title="Edit camera"
-                        onClick={() => openEditForm(camera)}
-                      >
-                        <Pencil size={16} />
-                      </button>
-
-                      <button
-                        className="cm-delete"
-                        title="Delete camera"
-                        onClick={() => handleDelete(camera.id)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        <button
+                          className="cm-delete"
+                          title="Delete camera"
+                          onClick={() => handleDelete(camera)}
+                          disabled={deletingId === camera.id}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -321,7 +402,7 @@ export default function CameraManagement() {
             <div className="cm-modal-heading">
               <div>
                 <h3>{editingId ? "Edit Camera" : "Add New Camera"}</h3>
-                <p>Enter camera details</p>
+                <p>Enter camera registration details</p>
               </div>
 
               <button
@@ -339,6 +420,7 @@ export default function CameraManagement() {
               value={form.camera_name}
               onChange={handleChange}
               placeholder="Enter camera name"
+              maxLength={150}
               required
             />
 
@@ -348,6 +430,7 @@ export default function CameraManagement() {
               value={form.camera_code}
               onChange={handleChange}
               placeholder="Enter unique camera code"
+              maxLength={50}
               required
             />
 
@@ -357,6 +440,7 @@ export default function CameraManagement() {
               value={form.location}
               onChange={handleChange}
               placeholder="Enter camera location"
+              maxLength={255}
               required
             />
 
@@ -386,16 +470,6 @@ export default function CameraManagement() {
               </div>
             </div>
 
-            <label>Camera Status</label>
-            <select
-              name="status"
-              value={form.status}
-              onChange={handleChange}
-            >
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-            </select>
-
             <div className="cm-modal-actions">
               <button
                 type="button"
@@ -405,12 +479,16 @@ export default function CameraManagement() {
                 Cancel
               </button>
 
-              <button type="submit" className="cm-save" disabled={saving}>
+              <button
+                type="submit"
+                className="cm-save"
+                disabled={saving}
+              >
                 {saving
                   ? "Saving..."
                   : editingId
-                  ? "Update Camera"
-                  : "Save Camera"}
+                    ? "Update Camera"
+                    : "Save Camera"}
               </button>
             </div>
           </form>
