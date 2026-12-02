@@ -1,35 +1,52 @@
 
 import React, { useEffect, useState } from "react";
 import {
-  LayoutDashboard, Camera, Car, AlertTriangle, Gauge,
-  Activity, Bell, FileText, Settings, Menu, ShieldCheck,
-  RefreshCw, Radio, Construction, ChevronRight
+  LayoutDashboard,
+  Camera,
+  Car,
+  AlertTriangle,
+  Gauge,
+  Activity,
+  Bell,
+  FileText,
+  Settings,
+  Menu,
+  ShieldCheck,
+  RefreshCw,
+  Radio,
+  Construction,
+  ChevronRight,
+  Wifi,
+  WifiOff,
+  X
 } from "lucide-react";
+
 import CameraManagement from "./CameraManagement";
 import RoadObstruction from "./RoadObstruction";
+import AccidentDetection from "./AccidentDetection";
+import VehicleDetection from "./VehicleDetection";
 import SettingsPage from "./Settings";
 import "./App.css";
 
 const API_URL = "http://127.0.0.1:5000/api";
 
 const menu = [
-  { name: "Overview", icon: LayoutDashboard },
-  { name: "Road Obstruction", icon: Construction },
-  { name: "Accident Detection", icon: AlertTriangle },
-  { name: "Vehicle Detection", icon: Car },
-  { name: "Speed Monitoring", icon: Gauge },
-  { name: "Traffic Monitoring", icon: Activity },
-  { name: "CCTV Monitoring", icon: Camera },
-  { name: "Emergency Alerts", icon: Bell },
-  { name: "Reports", icon: FileText },
-  { name: "Settings", icon: Settings }
+  { name: "Overview", icon: LayoutDashboard, group: "MAIN" },
+  { name: "Road Obstruction", icon: Construction, group: "MONITORING" },
+  { name: "Accident Detection", icon: AlertTriangle, group: "MONITORING" },
+  { name: "Vehicle Detection", icon: Car, group: "MONITORING" },
+  { name: "Speed Monitoring", icon: Gauge, group: "MONITORING" },
+  { name: "Traffic Monitoring", icon: Activity, group: "MONITORING" },
+  { name: "CCTV Monitoring", icon: Camera, group: "MONITORING" },
+  { name: "Emergency Alerts", icon: Bell, group: "MANAGEMENT" },
+  { name: "Reports", icon: FileText, group: "MANAGEMENT" },
+  { name: "Settings", icon: Settings, group: "SYSTEM" }
 ];
 
 function App() {
   const [active, setActive] = useState("Overview");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [cameras, setCameras] = useState([]);
-
   const [stats, setStats] = useState({
     total_cameras: 0,
     total_obstructions: 0,
@@ -38,7 +55,6 @@ function App() {
     total_detections: 0,
     unread_alerts: 0
   });
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -68,9 +84,8 @@ function App() {
         unread_alerts: Number(statsData.unread_alerts ?? 0)
       });
 
-      setCameras(camerasData.cameras || []);
+      setCameras(Array.isArray(camerasData.cameras) ? camerasData.cameras : []);
       setLastUpdated(new Date());
-
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
     } finally {
@@ -80,9 +95,7 @@ function App() {
 
   useEffect(() => {
     fetchData();
-
     const interval = setInterval(fetchData, 30000);
-
     return () => clearInterval(interval);
   }, []);
 
@@ -91,44 +104,50 @@ function App() {
       title: "Total Cameras",
       value: stats.total_cameras,
       description: "Registered surveillance cameras",
-      icon: Camera
+      icon: Camera,
+      color: "blue"
     },
     {
-      title: "Obstructions Defined",
+      title: "Road Obstructions",
       value: stats.total_obstructions,
-      description: "Total recorded road obstructions",
-      icon: Construction
+      description: "Recorded obstruction records",
+      icon: Construction,
+      color: "purple"
     },
     {
       title: "Active Obstructions",
       value: stats.active_obstructions,
-      description: "Currently reported obstructions",
-      icon: AlertTriangle
+      description: "Currently active records",
+      icon: AlertTriangle,
+      color: "orange"
     },
     {
       title: "Critical Obstructions",
       value: stats.critical_obstructions,
-      description: "Critical active obstructions",
-      icon: AlertTriangle
+      description: "Critical obstruction records",
+      icon: ShieldCheck,
+      color: "red"
     },
     {
       title: "Total Detections",
       value: stats.total_detections,
       description: "Recorded detection events",
-      icon: Activity
+      icon: Activity,
+      color: "cyan"
     },
     {
       title: "Unread Alerts",
       value: stats.unread_alerts,
       description: "Alerts requiring attention",
-      icon: Bell
+      icon: Bell,
+      color: "green"
     }
   ];
 
   const renderEmpty = (title, description) => (
     <div className="empty-state">
       <div className="empty-icon">
-        <Activity size={30} />
+        <Activity size={25} />
       </div>
       <h3>{title}</h3>
       <p>{description}</p>
@@ -136,47 +155,47 @@ function App() {
   );
 
   const renderOverview = () => (
-    <>
-      <div className="welcome">
-        <div>
-          <h1>Welcome, Administrator</h1>
+    <div className="overview-page">
+      <section className="overview-hero">
+        <div className="hero-content">
+          <div className="eyebrow">
+            <span className="eyebrow-dot" />
+            ADMINISTRATION / OVERVIEW
+          </div>
+          <h1>Road Safety Command Center</h1>
           <p>
-            Centralized monitoring and management of road safety operations.
+            Centralized monitoring and management of intelligent road safety operations.
           </p>
+          <div className="hero-meta">
+            <span><ShieldCheck size={15} /> Administration Portal</span>
+            <span><Radio size={15} /> System Overview</span>
+          </div>
         </div>
-
-        <button className="refresh-btn" onClick={fetchData}>
-          <RefreshCw size={16} /> Refresh Data
+        <div className="hero-art">
+          <div className="hero-orbit orbit-one" />
+          <div className="hero-orbit orbit-two" />
+          <div className="hero-shield">
+            <ShieldCheck size={58} />
+          </div>
+          <div className="hero-chip chip-one"><Activity size={16} /></div>
+          <div className="hero-chip chip-two"><Camera size={16} /></div>
+        </div>
+        <button className="hero-refresh" onClick={fetchData} disabled={loading}>
+          <RefreshCw size={16} className={loading ? "spin" : ""} />
+          Refresh Data
         </button>
-      </div>
+      </section>
 
-      <div className="stats-grid">
-        {statCards.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div className="stat-card" key={item.title}>
-              <div className="stat-top">
-                <span>{item.title}</span>
-                <div className="stat-icon">
-                  <Icon size={21} />
-                </div>
-              </div>
-
-              <h2>{loading ? "—" : item.value}</h2>
-              <small>{item.description}</small>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="section-heading">
-        <h2>System Monitoring</h2>
-
-        <span className="system-indicator">
-          <i />
-          {error ? "Connection Issue" : loading ? "Connecting" : "Connected"}
-        </span>
+      <div className="overview-section-title">
+        <div>
+          <span className="section-kicker">LIVE OVERVIEW</span>
+          <h2>System Statistics</h2>
+          <p>Current information received from the backend.</p>
+        </div>
+        <div className={`backend-status ${error ? "disconnected" : loading ? "connecting" : "connected"}`}>
+          {error ? <WifiOff size={15} /> : <Wifi size={15} />}
+          {error ? "Backend Disconnected" : loading ? "Connecting..." : "Backend Connected"}
+        </div>
       </div>
 
       {error && (
@@ -187,17 +206,42 @@ function App() {
         </div>
       )}
 
+      <div className="stats-grid">
+        {statCards.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <div className="stat-card" key={item.title}>
+              <div className="stat-card-top">
+                <div className={`stat-icon ${item.color}`}>
+                  <Icon size={21} />
+                </div>
+                <span className="stat-card-label">{item.title}</span>
+              </div>
+              <h2>{loading || error ? "—" : item.value.toLocaleString("en-IN")}</h2>
+              <p>{item.description}</p>
+              <div className={`stat-card-line ${item.color}`} />
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="overview-section-title lower-title">
+        <div>
+          <span className="section-kicker">SYSTEM ACTIVITY</span>
+          <h2>Monitoring Center</h2>
+          <p>Camera availability and detection service information.</p>
+        </div>
+      </div>
+
       <div className="monitor-grid">
         <div className="panel">
           <div className="panel-heading">
-            <h3>
-              <Camera size={19} /> CCTV Camera Status
-            </h3>
-
-            <button
-              className="text-btn"
-              onClick={() => setActive("CCTV Monitoring")}
-            >
+            <div>
+              <span className="panel-kicker">SURVEILLANCE</span>
+              <h3><Camera size={18} /> CCTV Camera Status</h3>
+            </div>
+            <button className="text-btn" onClick={() => setActive("CCTV Monitoring")}>
               View All <ChevronRight size={15} />
             </button>
           </div>
@@ -207,31 +251,18 @@ function App() {
           ) : error ? (
             renderEmpty("Camera information unavailable", error)
           ) : cameras.length === 0 ? (
-            renderEmpty(
-              "No registered cameras",
-              "Camera information will appear here when available."
-            )
+            renderEmpty("No registered cameras", "Camera information will appear here when available.")
           ) : (
             <div className="overview-camera-list">
-              {cameras.slice(0, 4).map((camera) => (
+              {cameras.slice(0, 5).map((camera) => (
                 <div className="overview-camera" key={camera.id}>
-                  <div className="camera-small-icon">
-                    <Camera size={19} />
-                  </div>
-
+                  <div className="camera-small-icon"><Camera size={18} /></div>
                   <div className="overview-camera-info">
-                    <strong>{camera.camera_name}</strong>
-                    <small>{camera.location}</small>
+                    <strong>{camera.camera_name || "Unnamed Camera"}</strong>
+                    <small>{camera.location || "Location unavailable"}</small>
                   </div>
-
-                  <span
-                    className={`camera-status ${
-                      camera.status?.toLowerCase() === "online"
-                        ? "online"
-                        : "offline"
-                    }`}
-                  >
-                    {camera.status}
+                  <span className={`camera-status ${camera.status?.toLowerCase() === "online" ? "online" : "offline"}`}>
+                    {camera.status || "Unknown"}
                   </span>
                 </div>
               ))}
@@ -241,9 +272,11 @@ function App() {
 
         <div className="panel">
           <div className="panel-heading">
-            <h3>
-              <Activity size={19} /> Detection Modules
-            </h3>
+            <div>
+              <span className="panel-kicker">AI SERVICES</span>
+              <h3><Activity size={18} /> Detection Modules</h3>
+            </div>
+            <span className="module-count">06 MODULES</span>
           </div>
 
           {[
@@ -256,15 +289,15 @@ function App() {
           ].map((item) => (
             <div className="detection-item" key={item}>
               <span>{item}</span>
-              <span className="not-connected">Not connected</span>
+              <span className="not-connected"><i /> Not connected</span>
             </div>
           ))}
 
           <div className="system-box">
             <Radio size={20} />
             <div>
-              <strong>Detection Processing</strong>
-              <p>AI processing service status unavailable</p>
+              <strong>AI Processing Service</strong>
+              <p>Detection service is not connected.</p>
             </div>
           </div>
         </div>
@@ -273,46 +306,45 @@ function App() {
       <div className="bottom-grid">
         <div className="panel">
           <div className="panel-heading">
-            <h3>
-              <Construction size={19} /> Road Obstruction Monitoring
-            </h3>
-
-            <button
-              className="text-btn"
-              onClick={() => setActive("Road Obstruction")}
-            >
+            <div>
+              <span className="panel-kicker">ROAD CONDITIONS</span>
+              <h3><Construction size={18} /> Road Obstruction Monitoring</h3>
+            </div>
+            <button className="text-btn" onClick={() => setActive("Road Obstruction")}>
               View Details <ChevronRight size={15} />
             </button>
           </div>
-
-          {renderEmpty(
-            "Obstructions Defined: " + stats.total_obstructions,
-            "Active: " + stats.active_obstructions +
-            " | Critical: " + stats.critical_obstructions
-          )}
+          {error
+            ? renderEmpty("Data unavailable", "Could not retrieve obstruction statistics.")
+            : loading
+              ? renderEmpty("Loading statistics", "Retrieving obstruction information.")
+              : renderEmpty(
+                  `Total records: ${stats.total_obstructions}`,
+                  `Active: ${stats.active_obstructions}  •  Critical: ${stats.critical_obstructions}`
+                )}
         </div>
 
         <div className="panel">
           <div className="panel-heading">
-            <h3>
-              <Bell size={19} /> Emergency Alerts
-            </h3>
-
-            <button
-              className="text-btn"
-              onClick={() => setActive("Emergency Alerts")}
-            >
+            <div>
+              <span className="panel-kicker">NOTIFICATIONS</span>
+              <h3><Bell size={18} /> Emergency Alerts</h3>
+            </div>
+            <button className="text-btn" onClick={() => setActive("Emergency Alerts")}>
               View Details <ChevronRight size={15} />
             </button>
           </div>
-
-          {renderEmpty(
-            "Unread Alerts: " + stats.unread_alerts,
-            "Emergency alert records will appear here."
-          )}
+          {error
+            ? renderEmpty("Data unavailable", "Could not retrieve alert information.")
+            : loading
+              ? renderEmpty("Loading alerts", "Retrieving alert information.")
+              : renderEmpty(
+                  `Unread alerts: ${stats.unread_alerts}`,
+                  "Emergency alert records will appear here when available."
+                )}
         </div>
       </div>
-    </>
+    </div>
   );
 
   const renderModule = () => {
@@ -320,146 +352,134 @@ function App() {
     const Icon = module?.icon || Activity;
 
     const descriptions = {
-      "Accident Detection":
-        "Review accident detection events and incident locations.",
-      "Vehicle Detection":
-        "Monitor vehicles identified by the detection system.",
-      "Speed Monitoring":
-        "Review vehicle speed measurements and violations.",
-      "Traffic Monitoring":
-        "Monitor traffic density and road movement.",
-      "Emergency Alerts":
-        "Review and manage emergency notifications.",
-      "Reports":
-        "Access road safety reports and system summaries."
+      "Speed Monitoring": "Review vehicle speed measurements and violations.",
+      "Traffic Monitoring": "Monitor traffic density and road movement.",
+      "Emergency Alerts": "Review and manage emergency notifications.",
+      Reports: "Access road safety reports and system summaries."
     };
 
     return (
-      <div className="panel module-page">
-        <div className="module-icon">
-          <Icon size={34} />
+      <div className="module-page">
+        <div className="module-hero">
+          <div className="module-icon"><Icon size={29} /></div>
+          <div>
+            <span className="section-kicker">ADMINISTRATION MODULE</span>
+            <h1>{active}</h1>
+            <p>{descriptions[active] || "Manage road safety operations."}</p>
+          </div>
         </div>
-
-        <h2>{active}</h2>
-        <p>{descriptions[active]}</p>
-
-        {renderEmpty(
-          "No information available",
-          "This module will display information when its backend service is integrated."
-        )}
+        <div className="panel module-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">MODULE STATUS</span>
+              <h3>{active} Overview</h3>
+            </div>
+            <span className="module-count">NOT CONNECTED</span>
+          </div>
+          {renderEmpty(
+            "No information available",
+            "This module will display information when its dashboard and data service are available."
+          )}
+        </div>
       </div>
     );
   };
 
+  const groupedMenu = ["MAIN", "MONITORING", "MANAGEMENT", "SYSTEM"];
+
   return (
     <div className="app">
+      {mobileMenu && (
+        <button className="sidebar-backdrop" onClick={() => setMobileMenu(false)} aria-label="Close menu" />
+      )}
+
       <aside className={`sidebar ${mobileMenu ? "show" : ""}`}>
         <div className="brand">
-          <div className="brand-icon">
-            <ShieldCheck size={25} />
-          </div>
-
-          <div>
+          <div className="brand-icon"><ShieldCheck size={25} /></div>
+          <div className="brand-copy">
             <h2>ROADSAFE</h2>
             <span>INTELLIGENT SYSTEM</span>
           </div>
+          <button className="sidebar-close" onClick={() => setMobileMenu(false)} aria-label="Close sidebar">
+            <X size={18} />
+          </button>
         </div>
 
-        <p className="menu-label">MAIN MENU</p>
+        <div className="sidebar-label">WORKSPACE</div>
 
-        <nav>
-          {menu.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <button
-                key={item.name}
-                className={`nav-item ${
-                  active === item.name ? "selected" : ""
-                }`}
-                onClick={() => {
-                  setActive(item.name);
-                  setMobileMenu(false);
-                }}
-              >
-                <Icon size={19} />
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
+        <nav className="sidebar-nav">
+          {groupedMenu.map((group) => (
+            <div className="nav-group" key={group}>
+              <p className="menu-label">{group}</p>
+              {menu.filter((item) => item.group === group).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.name}
+                    className={`nav-item ${active === item.name ? "selected" : ""}`}
+                    onClick={() => {
+                      setActive(item.name);
+                      setMobileMenu(false);
+                    }}
+                  >
+                    <Icon size={18} />
+                    <span>{item.name}</span>
+                    {active === item.name && <span className="nav-active-indicator" />}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="admin-avatar">A</div>
-
-          <div>
+          <div className="admin-avatar">AD</div>
+          <div className="admin-info">
             <strong>Administrator</strong>
             <small>System Manager</small>
           </div>
+          <ShieldCheck size={17} className="admin-shield" />
         </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
-          <button
-            className="mobile-toggle"
-            onClick={() => setMobileMenu(!mobileMenu)}
-          >
-            <Menu />
-          </button>
-
-          <div>
-            <h2>{active}</h2>
-            <p>Smart Road Safety Management System</p>
+          <div className="topbar-left">
+            <button className="mobile-toggle" onClick={() => setMobileMenu(true)} aria-label="Open menu">
+              <Menu size={21} />
+            </button>
+            <div className="topbar-title">
+              <div className="topbar-breadcrumb">ROADSAFE <ChevronRight size={13} /> ADMIN PANEL</div>
+              <h2>{active}</h2>
+            </div>
           </div>
 
           <div className="top-actions">
-            <span className="system-status">
+            <div className={`system-status ${error ? "offline" : loading ? "pending" : "online"}`}>
               <i />
-              {error ? "Disconnected" : loading ? "Connecting" : "Connected"}
-            </span>
-
-            <button
-              className="notification"
-              onClick={() => setActive("Emergency Alerts")}
-            >
-              <Bell size={20} />
+              {error ? "Backend Offline" : loading ? "Connecting" : "Backend Online"}
+            </div>
+            <button className="notification" onClick={() => setActive("Emergency Alerts")} aria-label="Emergency alerts">
+              <Bell size={19} />
+              {stats.unread_alerts > 0 && !error && <span className="notification-dot" />}
             </button>
-
             <div className="profile">AD</div>
           </div>
         </header>
 
         <section className="content">
           {active === "Overview" && renderOverview()}
-
-          {active === "CCTV Monitoring" && (
-            <CameraManagement />
-          )}
-
-          {active === "Road Obstruction" && (
-            <RoadObstruction />
-          )}
-
-          {active === "Settings" && (
-            <SettingsPage />
-          )}
-
-          {active !== "Overview" &&
-            active !== "CCTV Monitoring" &&
-            active !== "Road Obstruction" &&
-            active !== "Settings" &&
-            renderModule()}
+          {active === "CCTV Monitoring" && <CameraManagement />}
+          {active === "Road Obstruction" && <RoadObstruction />}
+          {active === "Accident Detection" && <AccidentDetection />}
+          {active === "Vehicle Detection" && <VehicleDetection />}
+          {active === "Settings" && <SettingsPage />}
+          {!["Overview", "CCTV Monitoring", "Road Obstruction", "Accident Detection", "Vehicle Detection", "Settings"].includes(active) && renderModule()}
 
           <footer className="footer">
-            Smart Road Safety System © 2026 | Administration
-
-            {lastUpdated && (
-              <span>
-                {" "}· Last updated{" "}
-                {lastUpdated.toLocaleTimeString("en-IN")}
-              </span>
-            )}
+            <span>Smart Road Safety System © 2026</span>
+            <span>Administration Portal</span>
+            {lastUpdated && <span>Last synced: {lastUpdated.toLocaleTimeString("en-IN")}</span>}
           </footer>
         </section>
       </main>
