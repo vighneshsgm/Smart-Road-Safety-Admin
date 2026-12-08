@@ -26,6 +26,7 @@ import RoadObstruction from "./RoadObstruction";
 import AccidentDetection from "./AccidentDetection";
 import VehicleDetection from "./VehicleDetection";
 import SpeedMonitoring from "./SpeedMonitoring";
+import TrafficMonitoring from "./TrafficMonitoring";
 import SettingsPage from "./Settings";
 import "./App.css";
 
@@ -476,8 +477,6 @@ function App() {
     const Icon = module?.icon || Activity;
 
     const descriptions = {
-      "Traffic Monitoring":
-        "Monitor traffic density and road movement.",
       "Emergency Alerts":
         "Review and manage emergency notifications.",
       Reports:
@@ -686,6 +685,10 @@ function App() {
             <SpeedMonitoring />
           )}
 
+          {active === "Traffic Monitoring" && (
+            <TrafficMonitoring />
+          )}
+
           {active === "Settings" && (
             <SettingsPage />
           )}
@@ -697,6 +700,7 @@ function App() {
             "Accident Detection",
             "Vehicle Detection",
             "Speed Monitoring",
+            "Traffic Monitoring",
             "Settings"
           ].includes(active) && renderModule()}
 
