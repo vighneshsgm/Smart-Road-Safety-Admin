@@ -27,6 +27,8 @@ import AccidentDetection from "./AccidentDetection";
 import VehicleDetection from "./VehicleDetection";
 import SpeedMonitoring from "./SpeedMonitoring";
 import TrafficMonitoring from "./TrafficMonitoring";
+import EmergencyAlerts from "./EmergencyAlerts";
+import Reports from "./Reports";
 import SettingsPage from "./Settings";
 import "./App.css";
 
@@ -476,13 +478,6 @@ function App() {
 
     const Icon = module?.icon || Activity;
 
-    const descriptions = {
-      "Emergency Alerts":
-        "Review and manage emergency notifications.",
-      Reports:
-        "Access road safety reports and system summaries."
-    };
-
     return (
       <div className="module-page">
         <div className="module-hero">
@@ -495,10 +490,7 @@ function App() {
               ADMINISTRATION MODULE
             </span>
             <h1>{active}</h1>
-            <p>
-              {descriptions[active] ||
-                "Manage road safety operations."}
-            </p>
+            <p>Manage road safety operations.</p>
           </div>
         </div>
 
@@ -689,6 +681,14 @@ function App() {
             <TrafficMonitoring />
           )}
 
+          {active === "Emergency Alerts" && (
+            <EmergencyAlerts />
+          )}
+
+          {active === "Reports" && (
+            <Reports />
+          )}
+
           {active === "Settings" && (
             <SettingsPage />
           )}
@@ -701,6 +701,8 @@ function App() {
             "Vehicle Detection",
             "Speed Monitoring",
             "Traffic Monitoring",
+            "Emergency Alerts",
+            "Reports",
             "Settings"
           ].includes(active) && renderModule()}
 

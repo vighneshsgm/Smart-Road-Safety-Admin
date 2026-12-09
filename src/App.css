@@ -3460,3 +3460,149 @@ button:disabled {
   }
 }
 
+/* TRAFFIC MONITORING - TYPOGRAPHY IMPROVEMENT */
+
+.traffic-page {
+  font-size: 14px;
+}
+
+.traffic-breadcrumb {
+  font-size: 13px;
+}
+
+.traffic-header h1 {
+  font-size: 30px;
+}
+
+.traffic-header p {
+  font-size: 15px;
+}
+
+.traffic-header-status,
+.traffic-camera-status {
+  font-size: 13px;
+}
+
+.traffic-filter select,
+.traffic-search input {
+  font-size: 14px;
+}
+
+.traffic-stat-period {
+  font-size: 12px;
+}
+
+.traffic-stat-value {
+  font-size: 34px;
+}
+
+.traffic-stat-card h3 {
+  font-size: 15px;
+}
+
+.traffic-stat-card p {
+  font-size: 13px;
+}
+
+.traffic-panel-header h2 {
+  font-size: 18px;
+}
+
+.traffic-panel-header p {
+  font-size: 13px;
+}
+
+.traffic-empty-chart h3,
+.traffic-camera-empty h3 {
+  font-size: 16px;
+}
+
+.traffic-empty-chart p,
+.traffic-camera-empty > p {
+  font-size: 13px;
+}
+
+.traffic-data-label {
+  font-size: 13px;
+}
+
+.traffic-donut-inner strong {
+  font-size: 23px;
+}
+
+.traffic-donut-inner span {
+  font-size: 12px;
+}
+
+.traffic-legend > div {
+  font-size: 12px;
+}
+
+.traffic-legend strong {
+  font-size: 14px;
+}
+
+.traffic-breakdown-note {
+  font-size: 12px;
+}
+
+.traffic-camera-info > div {
+  font-size: 12px;
+}
+
+.traffic-table-filter {
+  font-size: 13px;
+}
+
+.traffic-table th {
+  font-size: 12px;
+}
+
+.traffic-table-empty strong {
+  font-size: 14px;
+}
+
+.traffic-table-empty p {
+  font-size: 12px;
+}
+
+.traffic-footer-note {
+  font-size: 13px;
+}
+
+/* MOBILE RESPONSIVE TYPOGRAPHY */
+
+@media (max-width: 650px) {
+  .traffic-header h1 {
+    font-size: 25px;
+  }
+
+  .traffic-header p {
+    font-size: 14px;
+  }
+
+  .traffic-stat-value {
+    font-size: 27px;
+  }
+
+  .traffic-stat-card h3 {
+    font-size: 13px;
+  }
+
+  .traffic-stat-card p {
+    font-size: 12px;
+  }
+
+  .traffic-panel-header h2 {
+    font-size: 17px;
+  }
+
+  .traffic-panel-header p {
+    font-size: 12px;
+  }
+
+  .traffic-table th {
+    font-size: 11px;
+  }
+}
+
