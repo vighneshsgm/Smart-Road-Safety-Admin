@@ -737,3 +737,206 @@
 .emergency-footer {
   font-size: 12px;
 }
+
+/* ===== Emergency Alerts - Dark Navy Theme ===== */
+
+.emergency-page {
+  background: #0b1730;
+  color: #e5edf8;
+}
+
+/* Header */
+.emergency-breadcrumb {
+  color: #8fa3bf;
+}
+
+.emergency-header h1 {
+  color: #f1f5fb;
+}
+
+.emergency-header p {
+  color: #a5b5ca;
+}
+
+.emergency-refresh-btn {
+  background: #1a2c49;
+  border: 1px solid #304563;
+  color: #e5edf8;
+}
+
+.emergency-refresh-btn:hover {
+  background: #263d5e;
+}
+
+/* Banner */
+.emergency-banner {
+  background: linear-gradient(110deg, #142947, #203d62);
+  border: 1px solid #304b70;
+}
+
+/* Statistics Cards */
+.emergency-stat-card,
+.emergency-category-card,
+.emergency-alerts-panel,
+.response-card,
+.emergency-system-card {
+  background: #142640;
+  border: 1px solid #263d5c;
+}
+
+.emergency-stat-card:hover,
+.emergency-category-card:hover {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+}
+
+/* Statistics Text */
+.stat-info p {
+  color: #b4c3d7;
+}
+
+.stat-info h2 {
+  color: #f1f5fb;
+}
+
+.stat-info span {
+  color: #91a5c0;
+}
+
+.stat-arrow {
+  color: #8299b7;
+}
+
+/* Section Headings */
+.emergency-section-heading h2,
+.panel-heading h2 {
+  color: #f1f5fb;
+}
+
+.emergency-section-heading p,
+.panel-heading p {
+  color: #9aacc4;
+}
+
+/* Category Cards */
+.category-details h3 {
+  color: #e5edf8;
+}
+
+.category-details p {
+  color: #9aacc4;
+}
+
+.category-arrow {
+  color: #8ca2bf;
+}
+
+/* Record Count */
+.record-count {
+  background: #243b5a;
+  color: #d5e2f2;
+}
+
+/* Filters */
+.emergency-search,
+.emergency-select {
+  background: #0f2039;
+  border: 1px solid #304563;
+  color: #a8bbd3;
+}
+
+.emergency-search input {
+  color: #edf4fc;
+}
+
+.emergency-search input::placeholder {
+  color: #8297b3;
+}
+
+.emergency-select select {
+  color: #d5e2f2;
+}
+
+.emergency-select select option {
+  background: #142640;
+  color: #edf4fc;
+}
+
+/* Table */
+.emergency-table th {
+  background: #1c3453;
+  color: #c0d0e4;
+  border-top: 1px solid #304563;
+  border-bottom: 1px solid #304563;
+}
+
+/* Empty State */
+.emergency-empty-state h3 {
+  color: #edf4fc;
+}
+
+.emergency-empty-state p {
+  color: #9aacc4;
+}
+
+.empty-icon {
+  background: #203956;
+  color: #a9c2e2;
+}
+
+.empty-status {
+  background: #123d35;
+  color: #55d49a;
+}
+
+/* Response Panel */
+.response-heading h3,
+.system-card-heading h3 {
+  color: #edf4fc;
+}
+
+.response-card > p {
+  color: #9aacc4;
+}
+
+.response-step h4 {
+  color: #e3ecf8;
+}
+
+.response-step p {
+  color: #9aacc4;
+}
+
+.step-number {
+  background: #263e5e;
+  color: #c5d9f2;
+}
+
+.response-icon {
+  background: #203d62;
+  color: #8dbaff;
+}
+
+/* System Information */
+.system-info-row {
+  border-top: 1px solid #2a405e;
+}
+
+.system-info-row span {
+  color: #a2b3ca;
+}
+
+.system-info-row strong {
+  color: #e1eaf6;
+}
+
+/* Footer */
+.emergency-footer {
+  color: #8297b3;
+}
+
+/* Responsive Theme */
+@media (max-width: 700px) {
+  .emergency-page {
+    background: #0b1730;
+  }
+}
