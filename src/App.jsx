@@ -1,4 +1,4 @@
-
+```jsx
 import React, { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -18,7 +18,8 @@ import {
   ChevronRight,
   Wifi,
   WifiOff,
-  X
+  X,
+  LogOut
 } from "lucide-react";
 
 import CameraManagement from "./CameraManagement";
@@ -65,14 +66,38 @@ function App() {
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  const handleUnauthorized = () => {
+    sessionStorage.removeItem("admin_token");
+    window.dispatchEvent(new Event("admin-unauthorized"));
+  };
+
   const fetchData = async () => {
     try {
       setError("");
 
+      const token = sessionStorage.getItem("admin_token");
+
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
+
+      const headers = {
+        Authorization: "Bearer " + token
+      };
+
       const [statsResponse, camerasResponse] = await Promise.all([
-        fetch(`${API_URL}/dashboard/stats`),
-        fetch(`${API_URL}/cameras`)
+        fetch(API_URL + "/dashboard/stats", { headers }),
+        fetch(API_URL + "/cameras", { headers })
       ]);
+
+      if (
+        statsResponse.status === 401 ||
+        camerasResponse.status === 401
+      ) {
+        handleUnauthorized();
+        return;
+      }
 
       if (!statsResponse.ok || !camerasResponse.ok) {
         throw new Error("Unable to retrieve dashboard information.");
@@ -230,13 +255,10 @@ function App() {
         </div>
 
         <div
-          className={`backend-status ${
-            error
-              ? "disconnected"
-              : loading
-                ? "connecting"
-                : "connected"
-          }`}
+          className={
+            "backend-status " +
+            (error ? "disconnected" : loading ? "connecting" : "connected")
+          }
         >
           {error ? <WifiOff size={15} /> : <Wifi size={15} />}
           {error
@@ -262,7 +284,7 @@ function App() {
           return (
             <div className="stat-card" key={item.title}>
               <div className="stat-card-top">
-                <div className={`stat-icon ${item.color}`}>
+                <div className={"stat-icon " + item.color}>
                   <Icon size={21} />
                 </div>
                 <span className="stat-card-label">
@@ -278,7 +300,7 @@ function App() {
 
               <p>{item.description}</p>
 
-              <div className={`stat-card-line ${item.color}`} />
+              <div className={"stat-card-line " + item.color} />
             </div>
           );
         })}
@@ -314,20 +336,11 @@ function App() {
           </div>
 
           {loading ? (
-            renderEmpty(
-              "Loading cameras",
-              "Retrieving camera information."
-            )
+            renderEmpty("Loading cameras", "Retrieving camera information.")
           ) : error ? (
-            renderEmpty(
-              "Camera information unavailable",
-              error
-            )
+            renderEmpty("Camera information unavailable", error)
           ) : cameras.length === 0 ? (
-            renderEmpty(
-              "No registered cameras",
-              "Camera information will appear here when available."
-            )
+            renderEmpty("No registered cameras", "Camera information will appear here when available.")
           ) : (
             <div className="overview-camera-list">
               {cameras.slice(0, 5).map((camera) => (
@@ -346,11 +359,12 @@ function App() {
                   </div>
 
                   <span
-                    className={`camera-status ${
-                      camera.status?.toLowerCase() === "online"
+                    className={
+                      "camera-status " +
+                      (camera.status?.toLowerCase() === "online"
                         ? "online"
-                        : "offline"
-                    }`}
+                        : "offline")
+                    }
                   >
                     {camera.status || "Unknown"}
                   </span>
@@ -419,18 +433,12 @@ function App() {
           </div>
 
           {error
-            ? renderEmpty(
-                "Data unavailable",
-                "Could not retrieve obstruction statistics."
-              )
+            ? renderEmpty("Data unavailable", "Could not retrieve obstruction statistics.")
             : loading
-              ? renderEmpty(
-                  "Loading statistics",
-                  "Retrieving obstruction information."
-                )
+              ? renderEmpty("Loading statistics", "Retrieving obstruction information.")
               : renderEmpty(
-                  `Total records: ${stats.total_obstructions}`,
-                  `Active: ${stats.active_obstructions} • Critical: ${stats.critical_obstructions}`
+                  "Total records: " + stats.total_obstructions,
+                  "Active: " + stats.active_obstructions + " • Critical: " + stats.critical_obstructions
                 )}
         </div>
 
@@ -453,17 +461,11 @@ function App() {
           </div>
 
           {error
-            ? renderEmpty(
-                "Data unavailable",
-                "Could not retrieve alert information."
-              )
+            ? renderEmpty("Data unavailable", "Could not retrieve alert information.")
             : loading
-              ? renderEmpty(
-                  "Loading alerts",
-                  "Retrieving alert information."
-                )
+              ? renderEmpty("Loading alerts", "Retrieving alert information.")
               : renderEmpty(
-                  `Unread alerts: ${stats.unread_alerts}`,
+                  "Unread alerts: " + stats.unread_alerts,
                   "Emergency alert records will appear here when available."
                 )}
         </div>
@@ -472,10 +474,7 @@ function App() {
   );
 
   const renderModule = () => {
-    const module = menu.find(
-      (item) => item.name === active
-    );
-
+    const module = menu.find((item) => item.name === active);
     const Icon = module?.icon || Activity;
 
     return (
@@ -486,9 +485,7 @@ function App() {
           </div>
 
           <div>
-            <span className="section-kicker">
-              ADMINISTRATION MODULE
-            </span>
+            <span className="section-kicker">ADMINISTRATION MODULE</span>
             <h1>{active}</h1>
             <p>Manage road safety operations.</p>
           </div>
@@ -500,9 +497,7 @@ function App() {
               <span className="panel-kicker">MODULE STATUS</span>
               <h3>{active} Overview</h3>
             </div>
-            <span className="module-count">
-              NOT CONNECTED
-            </span>
+            <span className="module-count">NOT CONNECTED</span>
           </div>
 
           {renderEmpty(
@@ -514,12 +509,7 @@ function App() {
     );
   };
 
-  const groupedMenu = [
-    "MAIN",
-    "MONITORING",
-    "MANAGEMENT",
-    "SYSTEM"
-  ];
+  const groupedMenu = ["MAIN", "MONITORING", "MANAGEMENT", "SYSTEM"];
 
   return (
     <div className="app">
@@ -531,7 +521,7 @@ function App() {
         />
       )}
 
-      <aside className={`sidebar ${mobileMenu ? "show" : ""}`}>
+      <aside className={"sidebar " + (mobileMenu ? "show" : "")}>
         <div className="brand">
           <div className="brand-icon">
             <ShieldCheck size={25} />
@@ -566,9 +556,7 @@ function App() {
                   return (
                     <button
                       key={item.name}
-                      className={`nav-item ${
-                        active === item.name ? "selected" : ""
-                      }`}
+                      className={"nav-item " + (active === item.name ? "selected" : "")}
                       onClick={() => {
                         setActive(item.name);
                         setMobileMenu(false);
@@ -595,10 +583,7 @@ function App() {
             <small>System Manager</small>
           </div>
 
-          <ShieldCheck
-            size={17}
-            className="admin-shield"
-          />
+          <ShieldCheck size={17} className="admin-shield" />
         </div>
       </aside>
 
@@ -623,20 +608,13 @@ function App() {
 
           <div className="top-actions">
             <div
-              className={`system-status ${
-                error
-                  ? "offline"
-                  : loading
-                    ? "pending"
-                    : "online"
-              }`}
+              className={
+                "system-status " +
+                (error ? "offline" : loading ? "pending" : "online")
+              }
             >
               <i />
-              {error
-                ? "Backend Offline"
-                : loading
-                  ? "Connecting"
-                  : "Backend Online"}
+              {error ? "Backend Offline" : loading ? "Connecting" : "Backend Online"}
             </div>
 
             <button
@@ -651,47 +629,32 @@ function App() {
             </button>
 
             <div className="profile">AD</div>
+
+            <button
+              className="notification"
+              onClick={() => {
+                sessionStorage.removeItem("admin_token");
+                window.dispatchEvent(new Event("admin-unauthorized"));
+              }}
+              aria-label="Logout"
+              title="Logout"
+            >
+              <LogOut size={19} />
+            </button>
           </div>
         </header>
 
         <section className="content">
           {active === "Overview" && renderOverview()}
-
-          {active === "CCTV Monitoring" && (
-            <CameraManagement />
-          )}
-
-          {active === "Road Obstruction" && (
-            <RoadObstruction />
-          )}
-
-          {active === "Accident Detection" && (
-            <AccidentDetection />
-          )}
-
-          {active === "Vehicle Detection" && (
-            <VehicleDetection />
-          )}
-
-          {active === "Speed Monitoring" && (
-            <SpeedMonitoring />
-          )}
-
-          {active === "Traffic Monitoring" && (
-            <TrafficMonitoring />
-          )}
-
-          {active === "Emergency Alerts" && (
-            <EmergencyAlerts />
-          )}
-
-          {active === "Reports" && (
-            <Reports />
-          )}
-
-          {active === "Settings" && (
-            <SettingsPage />
-          )}
+          {active === "CCTV Monitoring" && <CameraManagement />}
+          {active === "Road Obstruction" && <RoadObstruction />}
+          {active === "Accident Detection" && <AccidentDetection />}
+          {active === "Vehicle Detection" && <VehicleDetection />}
+          {active === "Speed Monitoring" && <SpeedMonitoring />}
+          {active === "Traffic Monitoring" && <TrafficMonitoring />}
+          {active === "Emergency Alerts" && <EmergencyAlerts />}
+          {active === "Reports" && <Reports />}
+          {active === "Settings" && <SettingsPage />}
 
           {![
             "Overview",
@@ -712,8 +675,7 @@ function App() {
 
             {lastUpdated && (
               <span>
-                Last synced:{" "}
-                {lastUpdated.toLocaleTimeString("en-IN")}
+                Last synced: {lastUpdated.toLocaleTimeString("en-IN")}
               </span>
             )}
           </footer>
@@ -724,3 +686,4 @@ function App() {
 }
 
 export default App;
+```
