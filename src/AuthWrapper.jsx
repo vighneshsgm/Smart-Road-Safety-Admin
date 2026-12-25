@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import Login from "./Login.jsx";
 import App from "./App.jsx";
@@ -7,8 +8,11 @@ const API_URL = "http://127.0.0.1:5000/api";
 function AuthWrapper() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [connectionError, setConnectionError] = useState("");
 
   useEffect(() => {
+    let isMounted = true;
+
     const verifyToken = async () => {
       const token = sessionStorage.getItem("admin_token");
 
@@ -18,28 +22,36 @@ function AuthWrapper() {
       }
 
       try {
-        const response = await fetch(API_URL + "/auth/verify", {
+        const response = await fetch(`${API_URL}/auth/verify`, {
           method: "GET",
           headers: {
-            Authorization: "Bearer " + token
+            Authorization: `Bearer ${token}`
           }
         });
 
+        if (!isMounted) return;
+
         if (response.ok) {
           setIsAuthenticated(true);
-        } else {
+          setConnectionError("");
+        } else if (response.status === 401) {
           sessionStorage.removeItem("admin_token");
           setIsAuthenticated(false);
+        } else {
+          setConnectionError("Unable to verify session. Please try again.");
         }
-      } catch (error) {
-        sessionStorage.removeItem("admin_token");
-        setIsAuthenticated(false);
+      } catch {
+        if (isMounted) {
+          setConnectionError(
+            "Server connection failed. Please check your backend."
+          );
+        }
       } finally {
-        setChecking(false);
+        if (isMounted) {
+          setChecking(false);
+        }
       }
     };
-
-    verifyToken();
 
     const handleUnauthorized = () => {
       sessionStorage.removeItem("admin_token");
@@ -48,17 +60,32 @@ function AuthWrapper() {
 
     window.addEventListener("admin-unauthorized", handleUnauthorized);
 
+    verifyToken();
+
     return () => {
-      window.removeEventListener("admin-unauthorized", handleUnauthorized);
+      isMounted = false;
+      window.removeEventListener(
+        "admin-unauthorized",
+        handleUnauthorized
+      );
     };
   }, []);
 
   const handleLogin = () => {
+    setConnectionError("");
     setIsAuthenticated(true);
   };
 
   if (checking) {
     return <div className="auth-loading">Checking authentication...</div>;
+  }
+
+  if (connectionError && !isAuthenticated) {
+    return (
+      <div className="auth-loading">
+        {connectionError}
+      </div>
+    );
   }
 
   return isAuthenticated ? <App /> : <Login onLogin={handleLogin} />;

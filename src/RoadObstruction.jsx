@@ -19,6 +19,28 @@ import {
 
 const API_URL = "http://127.0.0.1:5000/api";
 
+const getAuthHeaders = (includeJson = false) => {
+  const token = sessionStorage.getItem("admin_token");
+
+  if (!token) {
+    window.dispatchEvent(new Event("admin-unauthorized"));
+    throw new Error("Authentication required. Please sign in again.");
+  }
+
+  return {
+    ...(includeJson ? { "Content-Type": "application/json" } : {}),
+    Authorization: `Bearer ${token}`
+  };
+};
+
+const checkAuthResponse = response => {
+  if (response.status === 401) {
+    sessionStorage.removeItem("admin_token");
+    window.dispatchEvent(new Event("admin-unauthorized"));
+    throw new Error("Session expired. Please sign in again.");
+  }
+};
+
 const obstructionTypes = [
   "Road Blockage",
   "Road Closed",
@@ -69,7 +91,12 @@ function RoadObstruction() {
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/obstructions`);
+      const response = await fetch(`${API_URL}/obstructions`, {
+        headers: getAuthHeaders()
+      });
+
+      checkAuthResponse(response);
+
       const data = await response.json();
 
       if (!response.ok) {
@@ -218,12 +245,12 @@ function RoadObstruction() {
           : `${API_URL}/obstructions`,
         {
           method: editingId ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         }
       );
+
+      checkAuthResponse(response);
 
       const data = await response.json();
 
@@ -265,9 +292,7 @@ function RoadObstruction() {
         `${API_URL}/obstructions/${record.id}`,
         {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: getAuthHeaders(true),
           body: JSON.stringify({
             obstruction_type: record.obstruction_type,
             description: record.description || "",
@@ -279,6 +304,8 @@ function RoadObstruction() {
           })
         }
       );
+
+      checkAuthResponse(response);
 
       const data = await response.json();
 
@@ -311,8 +338,13 @@ function RoadObstruction() {
     try {
       const response = await fetch(
         `${API_URL}/obstructions/${id}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: getAuthHeaders()
+        }
       );
+
+      checkAuthResponse(response);
 
       const data = await response.json();
 

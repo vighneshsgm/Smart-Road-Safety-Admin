@@ -52,6 +52,11 @@ function App() {
   const [active, setActive] = useState("Overview");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [cameras, setCameras] = useState([]);
+  const [admin, setAdmin] = useState({
+    name: "Administrator",
+    email: "",
+    role: "Admin"
+  });
 
   const [stats, setStats] = useState({
     total_cameras: 0,
@@ -66,9 +71,70 @@ function App() {
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
 
+  const getHeaders = () => ({
+    Authorization: `Bearer ${sessionStorage.getItem("admin_token")}`
+  });
+
+  const getInitials = (name) => {
+    if (!name) return "AD";
+
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("");
+  };
+
   const handleUnauthorized = () => {
     sessionStorage.removeItem("admin_token");
     window.dispatchEvent(new Event("admin-unauthorized"));
+  };
+
+  const fetchAdminProfile = async () => {
+    try {
+      const response = await fetch(`${API_URL}/auth/profile`, {
+        headers: getHeaders()
+      });
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Unable to retrieve admin profile.");
+      }
+
+      const data = await response.json();
+
+      setAdmin({
+        name: data.name || "Administrator",
+        email: data.email || "",
+        role: data.role || "Admin"
+      });
+    } catch (err) {
+      console.error("Admin profile error:", err);
+    }
+  };
+
+  const handleLogout = async () => {
+    const token = sessionStorage.getItem("admin_token");
+
+    try {
+      if (token) {
+        await fetch(`${API_URL}/auth/logout`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+      }
+    } catch (err) {
+      console.error("Logout request failed:", err);
+    } finally {
+      handleUnauthorized();
+    }
   };
 
   const fetchData = async () => {
@@ -130,6 +196,7 @@ function App() {
   };
 
   useEffect(() => {
+    fetchAdminProfile();
     fetchData();
 
     const interval = setInterval(fetchData, 30000);
@@ -510,6 +577,7 @@ function App() {
   };
 
   const groupedMenu = ["MAIN", "MONITORING", "MANAGEMENT", "SYSTEM"];
+  const adminInitials = getInitials(admin.name);
 
   return (
     <div className="app">
@@ -576,11 +644,11 @@ function App() {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="admin-avatar">AD</div>
+          <div className="admin-avatar">{adminInitials}</div>
 
           <div className="admin-info">
-            <strong>Administrator</strong>
-            <small>System Manager</small>
+            <strong>{admin.name}</strong>
+            <small>{admin.role}</small>
           </div>
 
           <ShieldCheck size={17} className="admin-shield" />
@@ -628,14 +696,13 @@ function App() {
               )}
             </button>
 
-            <div className="profile">AD</div>
+            <div className="profile" title={admin.name}>
+              {adminInitials}
+            </div>
 
             <button
               className="notification"
-              onClick={() => {
-                sessionStorage.removeItem("admin_token");
-                window.dispatchEvent(new Event("admin-unauthorized"));
-              }}
+              onClick={handleLogout}
               aria-label="Logout"
               title="Logout"
             >

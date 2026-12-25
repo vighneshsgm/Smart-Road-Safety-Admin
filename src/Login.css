@@ -90,6 +90,10 @@
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+.login-input:hover {
+  border-color: #3b526e;
+}
+
 .login-input:focus-within {
   border-color: #3b82f6;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
@@ -98,6 +102,7 @@
 .login-input input {
   width: 100%;
   height: 50px;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -110,19 +115,32 @@
   color: #64748b;
 }
 
+.login-input input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .password-toggle {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 5px;
+  padding: 7px;
   border: none;
+  border-radius: 6px;
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
 }
 
-.password-toggle:hover {
+.password-toggle:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.1);
   color: #60a5fa;
+}
+
+.password-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .login-card form > button[type="submit"] {
@@ -194,4 +212,3 @@
     font-size: 25px;
   }
 }
-

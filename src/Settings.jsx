@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Settings as SettingsIcon,
   User,
@@ -22,10 +22,11 @@ import {
   Server,
   Cpu,
   Monitor,
-  LogOut,
   ChevronRight
 } from "lucide-react";
 import "./Settings.css";
+
+const API_URL = "http://127.0.0.1:5000/api";
 
 const sections = [
   { id: "general", label: "General", icon: SettingsIcon },
@@ -44,9 +45,6 @@ const initialSettings = {
   organization: "Smart Road Safety Administration",
   language: "English",
   timezone: "Asia/Kolkata",
-  adminName: "System Administrator",
-  email: "admin@smartroadsafety.com",
-  phone: "",
   twoFactor: false,
   sessionTimeout: "30",
   loginAlerts: true,
@@ -63,47 +61,201 @@ const initialSettings = {
 
 function Settings() {
   const [activeTab, setActiveTab] = useState("general");
-  const [settings, setSettings] = useState(initialSettings);
-  const [showPassword, setShowPassword] = useState(false);
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem("roadSafetySettings");
+      return saved
+        ? { ...initialSettings, ...JSON.parse(saved) }
+        : initialSettings;
+    } catch {
+      return initialSettings;
+    }
+  });
+
+  const [admin, setAdmin] = useState({
+    name: "",
+    email: "",
+    role: ""
+  });
+
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+
   const [logs] = useState([
     { action: "Admin opened Settings", time: "Current session", type: "info" },
     { action: "Notification preferences loaded", time: "Current session", type: "success" },
     { action: "System configuration viewed", time: "Current session", type: "info" }
   ]);
 
+  const getHeaders = () => ({
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${sessionStorage.getItem("admin_token")}`
+  });
+
+  const showMessage = (text, type = "success") => {
+    setMessage(text);
+    setMessageType(type);
+  };
+
+  const loadProfile = async () => {
+    setProfileLoading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/auth/profile`, {
+        method: "GET",
+        headers: getHeaders()
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to load admin profile");
+      }
+
+      setAdmin({
+        name: data.admin.name || "",
+        email: data.admin.email || "",
+        role: data.admin.role || ""
+      });
+    } catch (error) {
+      showMessage(error.message, "error");
+    } finally {
+      setProfileLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
   const update = (key, value) => {
     setSettings(prev => ({ ...prev, [key]: value }));
     setMessage("");
   };
 
+  const updateAdmin = (key, value) => {
+    setAdmin(prev => ({ ...prev, [key]: value }));
+    setMessage("");
+  };
+
   const saveSettings = () => {
     localStorage.setItem("roadSafetySettings", JSON.stringify(settings));
-    setMessage("Settings saved successfully on this browser.");
+    showMessage("Settings saved successfully on this browser.");
   };
 
   const resetSettings = () => {
     setSettings(initialSettings);
-    setMessage("Settings restored to default values.");
+    localStorage.setItem("roadSafetySettings", JSON.stringify(initialSettings));
+    showMessage("Settings restored to default values.");
   };
 
-  const changePassword = () => {
-    if (!password || password.length < 8) {
-      setMessage("Password must contain at least 8 characters.");
+  const saveProfile = async () => {
+    if (!admin.name.trim() || !admin.email.trim()) {
+      showMessage("Name and email are required.", "error");
+      return;
+    }
+
+    setProfileSaving(true);
+
+    try {
+      const response = await fetch(`${API_URL}/auth/profile`, {
+        method: "PUT",
+        headers: getHeaders(),
+        body: JSON.stringify({
+          name: admin.name.trim(),
+          email: admin.email.trim()
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to update profile");
+      }
+
+      setAdmin({
+        name: data.admin.name,
+        email: data.admin.email,
+        role: data.admin.role
+      });
+
+      showMessage("Admin profile updated successfully.");
+    } catch (error) {
+      showMessage(error.message, "error");
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const changePassword = async () => {
+    if (!currentPassword || !password || !confirmPassword) {
+      showMessage("Please fill all password fields.", "error");
+      return;
+    }
+
+    if (password.length < 8) {
+      showMessage("New password must contain at least 8 characters.", "error");
       return;
     }
 
     if (password !== confirmPassword) {
-      setMessage("Passwords do not match.");
+      showMessage("New passwords do not match.", "error");
       return;
     }
 
-    setPassword("");
-    setConfirmPassword("");
-    setMessage("Password form validated. Connect the backend to update your account password.");
+    if (currentPassword === password) {
+      showMessage("New password must be different from current password.", "error");
+      return;
+    }
+
+    setPasswordSaving(true);
+
+    try {
+      const response = await fetch(`${API_URL}/auth/change-password`, {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: password
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to update password");
+      }
+
+      setCurrentPassword("");
+      setPassword("");
+      setConfirmPassword("");
+
+      showMessage("Password updated successfully.");
+    } catch (error) {
+      showMessage(error.message, "error");
+    } finally {
+      setPasswordSaving(false);
+    }
   };
+
+  const initials = admin.name
+    ? admin.name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part[0])
+        .join("")
+        .toUpperCase()
+    : "AD";
 
   const Toggle = ({ label, description, value, onChange }) => (
     <div className="setting-toggle-row">
@@ -169,6 +321,28 @@ function Settings() {
     </div>
   );
 
+  const PasswordField = ({ label, value, onChange, placeholder }) => (
+    <label className="setting-field">
+      <span>{label}</span>
+      <div className="settings-password">
+        <input
+          type={showPassword ? "text" : "password"}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoComplete="new-password"
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword(!showPassword)}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+        >
+          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </label>
+  );
+
   const renderContent = () => {
     switch (activeTab) {
       case "general":
@@ -195,36 +369,98 @@ function Settings() {
         return (
           <>
             <SectionHeading title="Admin Profile" description="Manage your administrator account information." />
+
             <div className="settings-card">
-              <div className="settings-profile-header">
-                <div className="settings-avatar">SA</div>
-                <div>
-                  <h3>{settings.adminName}</h3>
-                  <span>System Administrator</span>
-                </div>
-              </div>
-              <div className="settings-form-grid">
-                <Field label="Full Name" value={settings.adminName} onChange={v => update("adminName", v)} />
-                <Field label="Email Address" type="email" value={settings.email} onChange={v => update("email", v)} />
-                <Field label="Phone Number" value={settings.phone} placeholder="Enter phone number" onChange={v => update("phone", v)} />
-                <Field label="Account Role" value="Administrator" onChange={() => {}} />
-              </div>
+              {profileLoading ? (
+                <p className="settings-description">Loading administrator profile...</p>
+              ) : (
+                <>
+                  <div className="settings-profile-header">
+                    <div className="settings-avatar">{initials}</div>
+                    <div>
+                      <h3>{admin.name || "Administrator"}</h3>
+                      <span>{admin.role || "Admin"}</span>
+                    </div>
+                  </div>
+
+                  <div className="settings-form-grid">
+                    <Field
+                      label="Full Name"
+                      value={admin.name}
+                      onChange={v => updateAdmin("name", v)}
+                      placeholder="Enter full name"
+                    />
+
+                    <Field
+                      label="Email Address"
+                      type="email"
+                      value={admin.email}
+                      onChange={v => updateAdmin("email", v)}
+                      placeholder="Enter email address"
+                    />
+
+                    <label className="setting-field">
+                      <span>Phone Number</span>
+                      <input type="text" value="Not added" disabled />
+                    </label>
+
+                    <label className="setting-field">
+                      <span>Account Role</span>
+                      <input
+                        type="text"
+                        value={admin.role || "Admin"}
+                        disabled
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="settings-save-btn"
+                    onClick={saveProfile}
+                    disabled={profileSaving}
+                  >
+                    <Save size={16} />
+                    {profileSaving ? "Updating..." : "Update Profile"}
+                  </button>
+                </>
+              )}
             </div>
+
             <div className="settings-card">
               <h3><Lock size={18} /> Change Password</h3>
+
               <div className="settings-form-grid">
-                <label className="setting-field">
-                  <span>New Password</span>
-                  <div className="settings-password">
-                    <input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="Minimum 8 characters" />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)}>
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </label>
-                <Field label="Confirm Password" type="password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Re-enter password" />
+                <PasswordField
+                  label="Current Password"
+                  value={currentPassword}
+                  onChange={setCurrentPassword}
+                  placeholder="Enter current password"
+                />
+
+                <PasswordField
+                  label="New Password"
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="Minimum 8 characters"
+                />
+
+                <PasswordField
+                  label="Confirm New Password"
+                  value={confirmPassword}
+                  onChange={setConfirmPassword}
+                  placeholder="Re-enter new password"
+                />
               </div>
-              <button className="settings-secondary-btn" onClick={changePassword}>Update Password</button>
+
+              <button
+                type="button"
+                className="settings-secondary-btn"
+                onClick={changePassword}
+                disabled={passwordSaving}
+              >
+                {passwordSaving ? "Updating..." : "Update Password"}
+              </button>
             </div>
           </>
         );
@@ -376,14 +612,27 @@ function Settings() {
           <p>Manage your system preferences, security and configurations.</p>
         </div>
         <div className="settings-top-actions">
-          <button className="settings-reset-btn" onClick={resetSettings}><RotateCcw size={16} /> Reset</button>
-          <button className="settings-save-btn" onClick={saveSettings}><Save size={16} /> Save Changes</button>
+          <button className="settings-reset-btn" onClick={resetSettings}>
+            <RotateCcw size={16} /> Reset
+          </button>
+          <button className="settings-save-btn" onClick={saveSettings}>
+            <Save size={16} /> Save Changes
+          </button>
         </div>
       </div>
 
       {message && (
-        <div className="settings-message">
-          <CheckCircle2 size={17} /> {message}
+        <div
+          className="settings-message"
+          role="status"
+          style={{
+            color: messageType === "error" ? "#dc2626" : undefined
+          }}
+        >
+          {messageType === "error"
+            ? <AlertCircle size={17} />
+            : <CheckCircle2 size={17} />}
+          {message}
         </div>
       )}
 
@@ -414,7 +663,9 @@ function Settings() {
           {renderContent()}
           <div className="settings-bottom-actions">
             <span>Make sure to save your changes.</span>
-            <button className="settings-save-btn" onClick={saveSettings}><Save size={16} /> Save Changes</button>
+            <button className="settings-save-btn" onClick={saveSettings}>
+              <Save size={16} /> Save Changes
+            </button>
           </div>
         </main>
       </div>

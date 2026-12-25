@@ -36,13 +36,35 @@ export default function CameraManagement() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const getAuthHeaders = (includeJson = false) => {
+    const token = sessionStorage.getItem("admin_token");
+
+    if (!token) {
+      window.dispatchEvent(new Event("admin-unauthorized"));
+      throw new Error("Session expired. Please login again.");
+    }
+
+    return {
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
+      Authorization: `Bearer ${token}`
+    };
+  };
+
   const fetchCameras = async () => {
     setLoading(true);
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/cameras`);
+      const response = await fetch(`${API_URL}/cameras`, {
+        headers: getAuthHeaders()
+      });
+
       const data = await response.json();
+
+      if (response.status === 401) {
+        window.dispatchEvent(new Event("admin-unauthorized"));
+        throw new Error("Session expired. Please login again.");
+      }
 
       if (!response.ok) {
         throw new Error(data.error || "Unable to load cameras");
@@ -161,14 +183,17 @@ export default function CameraManagement() {
           : `${API_URL}/cameras`,
         {
           method: editingId ? "PUT" : "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: getAuthHeaders(true),
           body: JSON.stringify(payload)
         }
       );
 
       const data = await response.json();
+
+      if (response.status === 401) {
+        window.dispatchEvent(new Event("admin-unauthorized"));
+        throw new Error("Session expired. Please login again.");
+      }
 
       if (!response.ok) {
         throw new Error(data.error || "Camera could not be saved");
@@ -206,10 +231,18 @@ export default function CameraManagement() {
     try {
       const response = await fetch(
         `${API_URL}/cameras/${camera.id}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: getAuthHeaders()
+        }
       );
 
       const data = await response.json();
+
+      if (response.status === 401) {
+        window.dispatchEvent(new Event("admin-unauthorized"));
+        throw new Error("Session expired. Please login again.");
+      }
 
       if (!response.ok) {
         throw new Error(data.error || "Camera could not be deleted");

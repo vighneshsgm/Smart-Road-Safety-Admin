@@ -1,3 +1,4 @@
+
 import os
 from functools import wraps
 from flask import Flask, jsonify, request
@@ -7,7 +8,7 @@ from decimal import Decimal
 from datetime import date, datetime
 from dotenv import load_dotenv
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv()
 
@@ -180,6 +181,196 @@ def verify_admin():
         "authenticated": True,
         "admin": request.admin
     }), 200
+
+
+@app.route("/api/auth/profile", methods=["GET"])
+@require_admin
+def get_admin_profile():
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT id, name, email, role
+            FROM admin_users
+            WHERE id = %s
+            LIMIT 1
+        """, (request.admin["admin_id"],))
+
+        admin = cursor.fetchone()
+
+        if not admin:
+            return jsonify({
+                "error": "Admin not found"
+            }), 404
+
+        return jsonify({
+            "admin": admin
+        }), 200
+
+    except Exception:
+        app.logger.exception("Get admin profile failed")
+        return jsonify({
+            "error": "Unable to retrieve admin profile"
+        }), 500
+
+    finally:
+        close_db(connection, cursor)
+
+
+@app.route("/api/auth/profile", methods=["PUT"])
+@require_admin
+def update_admin_profile():
+    connection = None
+    cursor = None
+
+    try:
+        data = request.get_json(silent=True) or {}
+
+        name = data.get("name", "").strip()
+        email = data.get("email", "").strip().lower()
+
+        if not name or not email:
+            return jsonify({
+                "error": "Name and email are required"
+            }), 400
+
+        if "@" not in email or "." not in email.split("@")[-1]:
+            return jsonify({
+                "error": "Enter a valid email address"
+            }), 400
+
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT id
+            FROM admin_users
+            WHERE email = %s AND id != %s
+            LIMIT 1
+        """, (email, request.admin["admin_id"]))
+
+        existing_admin = cursor.fetchone()
+
+        if existing_admin:
+            return jsonify({
+                "error": "This email is already registered"
+            }), 409
+
+        cursor.execute("""
+            UPDATE admin_users
+            SET name = %s,
+                email = %s
+            WHERE id = %s
+        """, (
+            name,
+            email,
+            request.admin["admin_id"]
+        ))
+
+        connection.commit()
+
+        return jsonify({
+            "message": "Profile updated successfully",
+            "admin": {
+                "id": request.admin["admin_id"],
+                "name": name,
+                "email": email,
+                "role": request.admin["role"]
+            }
+        }), 200
+
+    except Exception:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Update admin profile failed")
+        return jsonify({
+            "error": "Unable to update admin profile"
+        }), 500
+
+    finally:
+        close_db(connection, cursor)
+
+
+@app.route("/api/auth/change-password", methods=["POST"])
+@require_admin
+def change_admin_password():
+    connection = None
+    cursor = None
+
+    try:
+        data = request.get_json(silent=True) or {}
+
+        current_password = data.get("current_password", "")
+        new_password = data.get("new_password", "")
+
+        if not current_password or not new_password:
+            return jsonify({
+                "error": "Both passwords are required"
+            }), 400
+
+        if len(new_password) < 8:
+            return jsonify({
+                "error": "New password must contain at least 8 characters"
+            }), 400
+
+        if current_password == new_password:
+            return jsonify({
+                "error": "New password must be different from current password"
+            }), 400
+
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute("""
+            SELECT password_hash
+            FROM admin_users
+            WHERE id = %s
+            LIMIT 1
+        """, (request.admin["admin_id"],))
+
+        admin = cursor.fetchone()
+
+        if not admin or not check_password_hash(
+            admin["password_hash"],
+            current_password
+        ):
+            return jsonify({
+                "error": "Current password is incorrect"
+            }), 401
+
+        new_hash = generate_password_hash(new_password)
+
+        cursor.execute("""
+            UPDATE admin_users
+            SET password_hash = %s
+            WHERE id = %s
+        """, (
+            new_hash,
+            request.admin["admin_id"]
+        ))
+
+        connection.commit()
+
+        return jsonify({
+            "message": "Password updated successfully"
+        }), 200
+
+    except Exception:
+        if connection:
+            connection.rollback()
+
+        app.logger.exception("Change admin password failed")
+        return jsonify({
+            "error": "Unable to update password"
+        }), 500
+
+    finally:
+        close_db(connection, cursor)
 
 
 @app.route("/api/auth/logout", methods=["POST"])
